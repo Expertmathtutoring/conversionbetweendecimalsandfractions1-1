@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+<!DOCTYPE html>  
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>🎈 Decimal to Fraction Balloon Game</title>
+<title>🎈 Fraction to Decimal Balloon Game</title>
 <style>
 body {
   margin:0;
@@ -101,11 +101,35 @@ body {
 .pop{transform:scale(.1);opacity:0;transition:.2s}
 #message{text-align:center;margin-top:8px;font-weight:bold;font-size:1.2em}
 .paused .balloon{animation-play-state:paused !important;}
+
+/* Firework sparks */
+.spark {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0.9;
+  animation: explode 1.5s forwards;
+}
+@keyframes explode {
+  from { transform: translate(0,0) scale(1); opacity:1; }
+  to { transform: translate(var(--x), var(--y)) scale(0.3); opacity:0; }
+}
+
+/* Fraction style */
+.fraction {
+  display:inline-block;
+  text-align:center;
+  font-size:1em;
+}
+.fraction .top { border-bottom:2px solid #fff; display:block; }
+.fraction .bottom { display:block; }
 </style>
 </head>
 <body>
 <aside class="sidebar">
-<h2>🎈 Decimal-Fraction</h2>
+<h2>🎈 Fraction-Decimal</h2>
 <button class="tab" id="restartTab">Restart</button>
 <button class="tab" id="pauseTab">Pause</button>
 <button class="tab" id="stopTab">Stop</button>
@@ -129,28 +153,31 @@ body {
   const gameArea=document.getElementById("gameArea");
   const $=id=>document.getElementById(id);
 
-  const cheer=new Audio("https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg");
+  const cheer=new Audio("https://actions.google.com/sounds/v1/human_voices/applause.ogg");
   const fail=new Audio("https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg");
 
   function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
 
-  function generateDecimalQuestion(){
-    // Random decimal with 1 or 2 decimal places
-    let denom = Math.random() < 0.5 ? 10 : 100;
-    let num = randInt(1, denom-1);
-    let decimal = (num/denom).toFixed(denom===10?1:2);
+  function generateFractionQuestion(){
+    const denominators=[10,100,1000];
+    const denom = denominators[randInt(0, denominators.length-1)];
+    const num = randInt(1, denom-1);
     correctAns = num + "/" + denom;
-    $("question").textContent=`Convert to fraction: ${decimal}`;
-    return correctAns;
+    const decimal = (num/denom).toFixed(denom===10 ? 1 : denom===100 ? 2 : 3);
+
+    $("question").innerHTML = `Convert to decimal: 
+      <span class="fraction"><span class="top">${num}</span><span class="bottom">${denom}</span></span>`;
+
+    return decimal;
   }
 
-  function makeAnswers(correct){
-    const [num,den] = correct.split("/").map(Number);
-    const answers=new Set([correct]);
+  function makeAnswers(correctDecimal){
+    const answers=new Set([correctDecimal]);
     while(answers.size<4){
-      let fakeDen = Math.random()<0.5 ? 10 : 100;
-      let fakeNum = randInt(1,fakeDen-1);
-      answers.add(fakeNum + "/" + fakeDen);
+      const denom=[10,100,1000][randInt(0,2)];
+      const num=randInt(1,denom-1);
+      const val=(num/denom).toFixed(denom===10 ? 1 : denom===100 ? 2 : 3);
+      answers.add(val);
     }
     return Array.from(answers).sort(()=>Math.random()-0.5);
   }
@@ -163,8 +190,8 @@ body {
     clearArea();
     round++;
     $("round").textContent=round;
-    const correct=generateDecimalQuestion();
-    const answers=makeAnswers(correct);
+    const correctDecimal = generateFractionQuestion();
+    const answers=makeAnswers(correctDecimal);
     active=true;
     const cols=[15,40,65,85].sort(()=>Math.random()-.5);
     answers.forEach((val,i)=>{
@@ -178,11 +205,13 @@ body {
       balloons.push({el,val});
       el.addEventListener("click",()=>{
         if(!active||paused) return;
-        if(val===correct){
+        if(val===correctDecimal){
           score++;
           $("score").textContent=score;
           el.classList.add("pop");
+          cheer.currentTime=0;
           cheer.play();
+          launchFireworks(el);
           active=false;
           setTimeout(startRound,800);
         } else {
@@ -191,6 +220,25 @@ body {
         }
       });
     });
+  }
+
+  function launchFireworks(target){
+    const rect = target.getBoundingClientRect();
+    const centerX = rect.left + rect.width/2;
+    const centerY = rect.top + rect.height/2;
+    for (let i=0; i<80; i++){ 
+      const spark=document.createElement("div");
+      spark.className="spark";
+      const angle=Math.random()*2*Math.PI;
+      const dist=Math.random()*200+40; // explosion size
+      spark.style.setProperty("--x",`${Math.cos(angle)*dist}px`);
+      spark.style.setProperty("--y",`${Math.sin(angle)*dist}px`);
+      spark.style.left=centerX+"px";
+      spark.style.top=centerY+"px";
+      spark.style.background=`hsl(${Math.random()*360},100%,60%)`;
+      document.body.appendChild(spark);
+      setTimeout(()=>spark.remove(),1500);
+    }
   }
 
   function endGame(){
@@ -207,7 +255,6 @@ body {
     $("question").textContent="Get ready!";
     setTimeout(startRound,500);
   };
-
   $("pauseTab").onclick=()=>{
     paused=!paused;
     if(paused){
@@ -219,17 +266,17 @@ body {
       if(!active && round<maxRounds) startRound();
     }
   };
-
   $("stopTab").onclick=()=>{
     active=false; paused=false;
     clearArea();
     $("question").textContent="⏹ Stopped. Press Restart to play again.";
   };
-
   $("helpTab").onclick=()=>{
-    alert("🎈 How to Play:\n\n- A decimal question appears.\n- Click the balloon with the correct fraction (denominator 10 or 100).\n- Score a point for each correct answer.\n- 20 rounds total.\n- Use Pause, Stop, or Restart anytime.");
+    alert("🎈 How to Play:\n\n- A fraction question appears.\n- Click the balloon with the correct decimal.\n- Score a point for each correct answer.\n- 20 rounds total.\n- Use Pause, Stop, or Restart anytime.");
   };
 })();
 </script>
 </body>
 </html>
+
+
